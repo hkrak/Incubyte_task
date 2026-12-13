@@ -27,3 +27,4 @@
 - **Concurrency Control**: Inventory updates (`book`, `cancel`, `add-seats`, `update`, `delete`) lock the target `Event` row via `SELECT ... FOR UPDATE` inside a single DB transaction. Both booking and cancellation acquire `Event` before `Booking` to prevent deadlocks.
 - **Monetary Precision**: Prices use `Decimal` in Python and `NUMERIC` in PostgreSQL; the frontend uses `BigInt` paise arithmetic for live totals and INR formatting.
 - **Security**: Argon2id password hashing (`pwdlib`) with dummy-hash verification on missing accounts; HS256 JWT tokens with explicit issuer/audience/expiry validation; `extra="forbid"` on request schemas so `is_admin` cannot be injected during registration.
+
