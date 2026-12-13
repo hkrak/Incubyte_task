@@ -46,3 +46,13 @@ def require_admin(user: CurrentUser) -> User:
 
 
 AdminUser = Annotated[User, Depends(require_admin)]
+
+
+def require_event_manager(user: CurrentUser) -> User:
+    """Ensure the authenticated user is an event owner or administrator."""
+    if not (user.is_admin or user.is_owner):
+        raise HTTPException(status_code=403, detail="Event owner or administrator access required")
+    return user
+
+
+EventManagerUser = Annotated[User, Depends(require_event_manager)]

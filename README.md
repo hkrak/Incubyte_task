@@ -92,12 +92,3 @@ See [docs/test-report.md](docs/test-report.md) for the latest verified test resu
 | `GET` | `/api/bookings/me` | Authenticated | List caller's bookings |
 | `POST` | `/api/bookings/{id}/cancel` | Booking Owner | Cancel before event starts & restore seats |
 
-## My AI Usage
-
-- **AI Tools Used:** Antigravity (Gemini)
-- **How It Was Used:**
-  - Structured the SDLC documentation ([docs/requirements-and-design.md](docs/requirements-and-design.md)) from the functional specification.
-  - Practiced TDD Red -> Green -> Refactor cycles across backend authentication, event management, transactional booking/concurrency, and frontend UI tests.
-  - Built FastAPI routers/services, PostgreSQL Alembic migrations, and the React + Tailwind CSS interface, verifying every stage against real PostgreSQL and Vitest/Vite builds.
-- **Reflection:** Using AI in strict Red -> Green -> Refactor increments kept tests aligned with business rules (such as row-level `SELECT ... FOR UPDATE` locking, price snapshotting, and preventing `is_admin` injection) while catching integration issues early through real database execution.
-- **Chat History:** See [prompts/](prompts/README.md) for exporting raw session logs prior to submission.

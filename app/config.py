@@ -15,6 +15,11 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(min_length=32)
     access_token_minutes: int = Field(default=60, ge=1, le=1440)
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    payment_webhook_secret: str = Field(
+        default="sandbox-webhook-secret-change-in-production-32", min_length=16
+    )
+    hold_ttl_seconds: int = Field(default=120, ge=30, le=3600)
+    payment_grace_seconds: int = Field(default=60, ge=0, le=300)
 
 
 @lru_cache

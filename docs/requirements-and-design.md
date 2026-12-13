@@ -6,7 +6,7 @@
 2. **System & Database Design**: Define normalized PostgreSQL entities (`users`, `events`, `bookings`), ACID transaction boundaries, row-level locking strategy, and REST API contracts.
 3. **Test-Driven Development (TDD)**: Implement backend and frontend modules strictly in Red (failing tests) -> Green (minimal passing implementation) -> Refactor cycles, committed incrementally.
 4. **Verification & Quality Gates**: Enforce >=90% backend statement coverage on real PostgreSQL, linting/formatting (`ruff`, `prettier`), TypeScript compilation, Vitest component tests, and production bundle build.
-5. **Documentation & Packaging**: Deliver local setup instructions, architecture docs, test report, AI usage disclosure, and a verified Git repository/bundle.
+5. **Documentation & Packaging**: Deliver local setup instructions, architecture docs, test report, and a verified Git repository/bundle.
 
 ## 2. Functional Requirements & Roles
 

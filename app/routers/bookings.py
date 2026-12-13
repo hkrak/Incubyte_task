@@ -1,4 +1,4 @@
-"""Booking and cancellation HTTP endpoints."""
+"""Booking, cancellation, and gate QR scanner HTTP endpoints."""
 
 from typing import Annotated
 from uuid import UUID
@@ -7,10 +7,10 @@ from fastapi import APIRouter, Query
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from app.dependencies import CurrentUser, Database
+from app.dependencies import CurrentUser, Database, EventManagerUser
 from app.models import Booking
-from app.schemas import BookingInput, BookingOutput
-from app.services.bookings import cancel_user_booking, reserve_tickets
+from app.schemas import BookingInput, BookingOutput, ScanInput, ScanOutput
+from app.services.bookings import cancel_user_booking, reserve_tickets, scan_booking_qr
 
 router = APIRouter(prefix="/api", tags=["Bookings"])
 
@@ -45,3 +45,9 @@ def list_my_bookings(
 def cancel_booking(booking_id: UUID, db: Database, user: CurrentUser) -> Booking:
     """Cancel one of the caller's confirmed future bookings."""
     return cancel_user_booking(db, booking_id, user.id)
+
+
+@router.post("/bookings/scan", response_model=ScanOutput)
+def scan_qr_code(data: ScanInput, db: Database, manager: EventManagerUser) -> ScanOutput:
+    """Validate a gate QR token once (VALID) and flag repeat scans (ALREADY_SCANNED)."""
+    return scan_booking_qr(db, data.qr_token, scanner=manager)

@@ -211,3 +211,123 @@ def test_missing_event_returns_404(client, admin_headers, sample_event_payload):
         == 404
     )
     assert client.delete(f"/api/events/{missing_id}", headers=admin_headers).status_code == 404
+
+
+def test_event_owner_registration_and_scoped_event_management(
+    client, admin_headers, attendee_headers, sample_event_payload
+):
+    def register_and_login_owner(email: str, phone: str, org: str) -> dict[str, str]:
+        e_otp = client.post(
+            "/api/auth/otp/send", json={"channel": "email", "target": email}
+        ).json()["sandbox_otp"]
+        p_otp = client.post(
+            "/api/auth/otp/send", json={"channel": "phone", "target": phone}
+        ).json()["sandbox_otp"]
+        e_tok = client.post(
+            "/api/auth/otp/verify", json={"channel": "email", "target": email, "code": e_otp}
+        ).json()["verification_token"]
+        p_tok = client.post(
+            "/api/auth/otp/verify", json={"channel": "phone", "target": phone, "code": p_otp}
+        ).json()["verification_token"]
+
+        reg = client.post(
+            "/api/auth/register-owner",
+            json={
+                "name": "Owner User",
+                "email": email,
+                "password": "owner-password-123",
+                "phone_number": phone,
+                "email_verification_token": e_tok,
+                "phone_verification_token": p_tok,
+                "organization_name": org,
+            },
+        )
+        assert reg.status_code == 201, reg.text
+        assert reg.json()["is_owner"] is True
+        assert reg.json()["is_admin"] is False
+        assert reg.json()["organization_name"] == org
+
+        tok = client.post(
+            "/api/auth/login",
+            json={"email": email, "password": "owner-password-123"},
+        ).json()["access_token"]
+        return {"Authorization": f"Bearer {tok}"}
+
+    # Reject admin role injection on owner registration too.
+    assert (
+        client.post(
+            "/api/auth/register-owner",
+            json={
+                "name": "Bad",
+                "email": "bad@example.com",
+                "password": "owner-password-123",
+                "organization_name": "Org",
+                "is_admin": True,
+            },
+        ).status_code
+        == 422
+    )
+
+    owner_a = register_and_login_owner("owner-a@example.com", "9811111111", "Alpha Events")
+    owner_b = register_and_login_owner("owner-b@example.com", "9822222222", "Beta Events")
+
+    # Admin creates an event and Owner A creates an event.
+    client.post(
+        "/api/events",
+        json={**sample_event_payload, "event_code": "ADM-1"},
+        headers=admin_headers,
+    )
+    ev_a = client.post(
+        "/api/events",
+        json={**sample_event_payload, "event_code": "OWN-A1"},
+        headers=owner_a,
+    )
+    assert ev_a.status_code == 201
+    event_a_id = ev_a.json()["id"]
+
+    # Owner A sees only OWN-A1 in /events/mine; Owner B sees none.
+    assert [e["event_code"] for e in client.get("/api/events/mine", headers=owner_a).json()] == [
+        "OWN-A1"
+    ]
+    assert client.get("/api/events/mine", headers=owner_b).json() == []
+
+    # Owner B cannot modify or delete Owner A's event.
+    assert (
+        client.put(
+            f"/api/events/{event_a_id}",
+            json={**sample_event_payload, "event_code": "OWN-A1", "name": "Hijacked"},
+            headers=owner_b,
+        ).status_code
+        == 403
+    )
+    assert client.delete(f"/api/events/{event_a_id}", headers=owner_b).status_code == 403
+    assert (
+        client.post(
+            f"/api/events/{event_a_id}/add-seats", json={"seats": 5}, headers=owner_b
+        ).status_code
+        == 403
+    )
+
+    # Attendee books Owner A's event; Owner B cannot scan it, Owner A can.
+    booking = client.post(
+        f"/api/events/{event_a_id}/book", json={"tickets": 1}, headers=attendee_headers
+    ).json()
+    assert (
+        client.post(
+            "/api/bookings/scan", json={"qr_token": booking["qr_token"]}, headers=owner_b
+        ).status_code
+        == 403
+    )
+    scan_a = client.post(
+        "/api/bookings/scan", json={"qr_token": booking["qr_token"]}, headers=owner_a
+    )
+    assert scan_a.status_code == 200
+    assert scan_a.json()["scan_status"] == "VALID"
+
+    # Owner A can add seats and update their own event.
+    assert (
+        client.post(
+            f"/api/events/{event_a_id}/add-seats", json={"seats": 10}, headers=owner_a
+        ).status_code
+        == 200
+    )

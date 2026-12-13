@@ -21,3 +21,4 @@ Executed on 13 December 2026 against PostgreSQL 17, Python 3.13.11, and Node/Vit
 - Booking validates strict integer ticket counts, blocks past events and overselling (`409`), snapshots `total_price`, and decrements `seats_available` atomically.
 - Concurrent bookings for limited seats succeed once without overselling; concurrent cancellations restore seats once; events with booking history cannot be deleted (`409`).
 - React UI tests verify login errors, non-admin registration, search, disabled booking controls for sold-out/started events, booking confirmation, cancellation confirmation, and admin event creation.
+

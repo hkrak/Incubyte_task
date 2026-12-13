@@ -123,3 +123,84 @@ def test_protected_endpoint_rejects_missing_malformed_and_expired_tokens(client)
         client.get("/api/auth/me", headers={"Authorization": f"Bearer {expired}"}).status_code
         == 401
     )
+
+
+def test_otp_send_verify_and_register_sets_verified_flags(client):
+    email_send = client.post(
+        "/api/auth/otp/send",
+        json={"channel": "email", "target": "OTP.User@Example.com"},
+    )
+    assert email_send.status_code == 200
+    email_otp = email_send.json()["sandbox_otp"]
+    assert len(email_otp) == 6
+
+    phone_send = client.post(
+        "/api/auth/otp/send",
+        json={"channel": "phone", "target": "9876543210"},
+    )
+    assert phone_send.status_code == 200
+    assert phone_send.json()["target"] == "+919876543210"
+    phone_otp = phone_send.json()["sandbox_otp"]
+
+    # Wrong OTP fails and rate-limits after 5 bad attempts.
+    for _ in range(5):
+        bad = client.post(
+            "/api/auth/otp/verify",
+            json={"channel": "email", "target": "otp.user@example.com", "code": "000000"},
+        )
+        assert bad.status_code == 400
+    locked = client.post(
+        "/api/auth/otp/verify",
+        json={"channel": "email", "target": "otp.user@example.com", "code": email_otp},
+    )
+    assert locked.status_code == 429
+
+    # Request fresh email OTP and verify both channels.
+    email_otp_2 = client.post(
+        "/api/auth/otp/send",
+        json={"channel": "email", "target": "otp.user@example.com"},
+    ).json()["sandbox_otp"]
+    email_token = client.post(
+        "/api/auth/otp/verify",
+        json={"channel": "email", "target": "otp.user@example.com", "code": email_otp_2},
+    ).json()["verification_token"]
+    phone_token = client.post(
+        "/api/auth/otp/verify",
+        json={"channel": "phone", "target": "9876543210", "code": phone_otp},
+    ).json()["verification_token"]
+
+    # Submitting phone without verification token is rejected.
+    unverified_phone = client.post(
+        "/api/auth/register",
+        json={
+            "name": "OTP User",
+            "email": "otp.user@example.com",
+            "password": "strong-password-123",
+            "phone_number": "9876543210",
+        },
+    )
+    assert unverified_phone.status_code == 400
+
+    res = client.post(
+        "/api/auth/register",
+        json={
+            "name": "OTP User",
+            "email": "otp.user@example.com",
+            "password": "strong-password-123",
+            "phone_number": "9876543210",
+            "email_verification_token": email_token,
+            "phone_verification_token": phone_token,
+        },
+    )
+    assert res.status_code == 201
+    body = res.json()
+    assert body["phone_number"] == "+919876543210"
+    assert body["email_verified"] is True
+    assert body["phone_verified"] is True
+
+    # Duplicate phone OTP send is rejected.
+    dup_phone = client.post(
+        "/api/auth/otp/send",
+        json={"channel": "phone", "target": "+919876543210"},
+    )
+    assert dup_phone.status_code == 409

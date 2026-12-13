@@ -1,8 +1,17 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  BadgeCheck,
+  Pencil,
+  Plus,
+  QrCode,
+  ShieldCheck,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { request } from "../api";
 import {
+  CategoryBadge,
   EmptyState,
   Field,
   FormError,
@@ -12,7 +21,12 @@ import {
 } from "../components";
 import { formatDateTime, money, toLocalDateInput } from "../format";
 import { useSession } from "../session";
-import { categories, type Event, type EventInput } from "../types";
+import {
+  categories,
+  type Event,
+  type EventInput,
+  type ScanResult,
+} from "../types";
 
 type EditorState =
   { kind: "create" } | { kind: "edit" | "seats" | "delete"; event: Event };
@@ -128,20 +142,28 @@ function EventForm({
   );
 }
 
-/** Administrator table for creating, editing, deleting events, and adding seats. */
-export default function AdminPage() {
-  const { token } = useSession();
+/** Material Design 3 owner and administrator studio for registering events, seats, and QR check-in. */
+export default function AdminPage({
+  mode = "admin",
+}: {
+  mode?: "admin" | "owner";
+}) {
+  const { user, token } = useSession();
+  const isOwnerMode = mode === "owner";
   const queryClient = useQueryClient();
   const [offset, setOffset] = useState(0);
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [notice, setNotice] = useState("");
+  const [qrInput, setQrInput] = useState("");
 
   const eventsQuery = useQuery({
-    queryKey: ["events", "admin", offset],
+    queryKey: ["events", mode, offset],
     queryFn: ({ signal }) =>
-      request<Event[]>(`/events?limit=${PAGE_SIZE}&offset=${offset}`, token, {
-        signal,
-      }),
+      request<Event[]>(
+        `${isOwnerMode ? "/events/mine" : "/events"}?limit=${PAGE_SIZE}&offset=${offset}`,
+        token,
+        { signal },
+      ),
   });
 
   const mutation = useMutation({
@@ -174,6 +196,20 @@ export default function AdminPage() {
     },
   });
 
+  const scanMutation = useMutation({
+    mutationFn: (qr_token: string) =>
+      request<ScanResult>("/bookings/scan", token, {
+        method: "POST",
+        body: JSON.stringify({ qr_token }),
+      }),
+  });
+
+  const totalSeats = useMemo(
+    () =>
+      (eventsQuery.data ?? []).reduce((sum, e) => sum + e.seats_available, 0),
+    [eventsQuery.data],
+  );
+
   function open(next: EditorState) {
     mutation.reset();
     setNotice("");
@@ -181,81 +217,172 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold tracking-widest text-emerald-800 uppercase">
-            Administration
-          </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
-            Manage events
-          </h1>
+    <div className="flex w-full flex-col gap-6 px-4 py-6 sm:px-6 lg:px-10">
+      {/* M3 Ocean Gradient Studio Hero Card */}
+      <section className="rounded-[28px] bg-gradient-to-br from-[#0F172A] via-[#1E3A8A] to-[#0F766E] p-6 text-white shadow-md sm:p-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#99F6E4]/20 px-3.5 py-1 text-[11px] font-semibold tracking-wider text-[#99F6E4] uppercase ring-1 ring-[#99F6E4]/30">
+              <ShieldCheck size={12} aria-hidden="true" />
+              {isOwnerMode
+                ? `Event Owner Studio · ${user?.organization_name ?? "Host"}`
+                : "Administration"}
+            </span>
+            <h1 className="mt-3 text-3xl font-bold tracking-tight text-white">
+              {isOwnerMode ? "Host & manage events" : "Manage events"}
+            </h1>
+            <p className="mt-1 text-sm text-slate-200">
+              {isOwnerMode
+                ? "Register your own events, manage seat capacity, and verify attendee QR passes."
+                : "Publish upcoming listings, update schedules, and expand seat inventory in real time."}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#1E3A8A] shadow-xs transition hover:bg-[#EFF6FF]"
+            onClick={() => open({ kind: "create" })}
+          >
+            <Plus size={16} aria-hidden="true" />
+            {isOwnerMode ? "Register event" : "Add event"}
+          </button>
         </div>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => open({ kind: "create" })}
-        >
-          <Plus size={16} aria-hidden="true" />
-          Add event
-        </button>
-      </header>
+      </section>
+
+      {/* M3 Surface Container Metric Cards */}
+      {!!eventsQuery.data?.length && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-[24px] border border-[#E2E8F0] bg-white px-5 py-4 shadow-2xs">
+            <div className="text-[11px] font-semibold tracking-wider text-[#475569] uppercase">
+              Listed on page
+            </div>
+            <div className="mt-1 text-2xl font-bold text-[#2563EB]">
+              {eventsQuery.data.length}
+            </div>
+          </div>
+          <div className="rounded-[24px] border border-[#E2E8F0] bg-white px-5 py-4 shadow-2xs">
+            <div className="text-[11px] font-semibold tracking-wider text-[#475569] uppercase">
+              Available seats
+            </div>
+            <div className="mt-1 flex items-center gap-2 text-2xl font-bold text-[#059669]">
+              <Users size={18} aria-hidden="true" />
+              {totalSeats}
+            </div>
+          </div>
+          <div className="rounded-[24px] border border-[#E2E8F0] bg-white px-5 py-4 shadow-2xs">
+            <div className="text-[11px] font-semibold tracking-wider text-[#475569] uppercase">
+              Sold out listings
+            </div>
+            <div className="mt-1 text-2xl font-bold text-[#EA580C]">
+              {eventsQuery.data.filter((e) => e.seats_available === 0).length}
+            </div>
+          </div>
+        </div>
+      )}
 
       {notice && (
         <div
           role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"
         >
-          {notice}
+          <span className="flex items-center gap-2">
+            <BadgeCheck
+              size={18}
+              className="text-emerald-700"
+              aria-hidden="true"
+            />
+            {notice}
+          </span>
+          <button
+            type="button"
+            onClick={() => setNotice("")}
+            className="cursor-pointer rounded-full px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
       {eventsQuery.isPending && (
-        <p role="status" className="py-10 text-center text-sm text-slate-500">
+        <p
+          role="status"
+          className="rounded-[24px] border border-[#E2E8F0] bg-white py-12 text-center text-sm font-medium text-[#475569]"
+        >
           Loading events…
         </p>
       )}
       <FormError error={eventsQuery.error} />
 
       {eventsQuery.data?.length === 0 && (
-        <EmptyState title="No upcoming events">
-          <p>Create an event to open bookings.</p>
+        <EmptyState
+          title={
+            isOwnerMode ? "No registered events yet" : "No upcoming events"
+          }
+        >
+          <p>
+            {isOwnerMode
+              ? "Register your first event to open ticket bookings."
+              : "Create an event to open bookings."}
+          </p>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => open({ kind: "create" })}
+          >
+            <Plus size={16} aria-hidden="true" />
+            {isOwnerMode ? "Register first event" : "Create first event"}
+          </button>
         </EmptyState>
       )}
 
+      {/* M3 Data Table Surface */}
       {!!eventsQuery.data?.length && (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <div className="overflow-x-auto rounded-[24px] border border-[#E2E8F0] bg-white shadow-xs">
           <table className="w-full border-collapse text-left text-sm">
-            <thead className="bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
+            <thead className="border-b border-[#E2E8F0] bg-[#F1F5F9] text-[11px] font-semibold tracking-wider text-[#475569] uppercase">
               <tr>
-                <th className="px-4 py-3.5">Event</th>
-                <th className="px-4 py-3.5">Starts</th>
-                <th className="px-4 py-3.5">Price</th>
-                <th className="px-4 py-3.5">Available</th>
-                <th className="px-4 py-3.5">Actions</th>
+                <th className="px-5 py-3.5">Event</th>
+                <th className="px-5 py-3.5">Category</th>
+                <th className="px-5 py-3.5">Starts</th>
+                <th className="px-5 py-3.5">Price</th>
+                <th className="px-5 py-3.5">Available</th>
+                <th className="px-5 py-3.5">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E2E8F0]">
               {eventsQuery.data.map((event) => (
-                <tr key={event.id} className="hover:bg-slate-50/70">
-                  <td className="px-4 py-3.5">
-                    <div className="font-semibold text-slate-900">
+                <tr key={event.id} className="transition hover:bg-[#F8FAFC]">
+                  <td className="px-5 py-4">
+                    <div className="font-semibold text-[#0F172A]">
                       {event.name}
                     </div>
-                    <div className="text-xs text-slate-500">
-                      {event.event_code} · {event.venue}
+                    <div className="mt-0.5 text-xs text-[#475569]">
+                      <span className="font-mono font-semibold text-[#2563EB]">
+                        {event.event_code}
+                      </span>{" "}
+                      · {event.venue}
                     </div>
                   </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap text-slate-600">
+                  <td className="px-5 py-4 whitespace-nowrap">
+                    <CategoryBadge category={event.category} />
+                  </td>
+                  <td className="px-5 py-4 whitespace-nowrap text-[#475569]">
                     {formatDateTime(event.starts_at)}
                   </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap font-medium">
+                  <td className="tabular-price px-5 py-4 font-bold whitespace-nowrap text-[#EA580C]">
                     {money(event.ticket_price)}
                   </td>
-                  <td className="px-4 py-3.5 font-medium">
-                    {event.seats_available}
+                  <td className="px-5 py-4">
+                    <span
+                      className={`inline-flex items-center rounded-full px-3 py-0.5 text-xs font-semibold ${
+                        event.seats_available === 0
+                          ? "bg-[#FEE2E2] text-[#991B1B]"
+                          : "bg-emerald-50 text-emerald-700"
+                      }`}
+                    >
+                      {event.seats_available}
+                    </span>
                   </td>
-                  <td className="px-4 py-3.5">
+                  <td className="px-5 py-4">
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
@@ -263,12 +390,12 @@ export default function AdminPage() {
                         onClick={() => open({ kind: "edit", event })}
                         aria-label={`Edit ${event.name}`}
                       >
-                        <Pencil size={14} aria-hidden="true" />
+                        <Pencil size={13} aria-hidden="true" />
                         Edit
                       </button>
                       <button
                         type="button"
-                        className="btn-secondary min-h-9 px-3 py-1.5 text-xs"
+                        className="btn-tonal min-h-9 px-3 py-1.5 text-xs"
                         onClick={() => open({ kind: "seats", event })}
                       >
                         Add seats
@@ -279,7 +406,7 @@ export default function AdminPage() {
                         onClick={() => open({ kind: "delete", event })}
                         aria-label={`Delete ${event.name}`}
                       >
-                        <Trash2 size={14} aria-hidden="true" />
+                        <Trash2 size={13} aria-hidden="true" />
                         Delete
                       </button>
                     </div>
@@ -297,6 +424,83 @@ export default function AdminPage() {
         pageSize={PAGE_SIZE}
         onChange={setOffset}
       />
+
+      {/* M3 Gate QR Scanner Validation */}
+      <section className="rounded-[28px] border border-[#E2E8F0] bg-white p-6 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-bold text-[#0F172A]">
+              <span className="inline-flex size-8 items-center justify-center rounded-full bg-[#DBEAFE] text-[#1E3A8A]">
+                <QrCode size={16} aria-hidden="true" />
+              </span>
+              Gate QR Scanner
+            </h2>
+            <p className="mt-1 text-xs text-[#475569]">
+              Validate attendee QR tokens at entry. First scan checks in as
+              VALID; repeat scans flag ALREADY SCANNED.
+            </p>
+          </div>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (qrInput.trim()) scanMutation.mutate(qrInput.trim());
+          }}
+          className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
+        >
+          <div className="flex-1">
+            <Field
+              label="QR token"
+              name="qr_token"
+              value={qrInput}
+              onChange={(e) => setQrInput(e.target.value)}
+              placeholder="EP-1A2B3C4D5E6F"
+              required
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={scanMutation.isPending}
+            className="btn-primary sm:min-w-[140px]"
+          >
+            {scanMutation.isPending ? "Scanning…" : "Verify QR"}
+          </button>
+        </form>
+
+        <div className="mt-4">
+          <FormError error={scanMutation.error} />
+          {scanMutation.data && (
+            <div
+              role="status"
+              className={`rounded-2xl border p-4 text-sm ${
+                scanMutation.data.scan_status === "VALID"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                  : scanMutation.data.scan_status === "ALREADY_SCANNED"
+                    ? "border-[#FDE68A] bg-[#FEF3C7] text-[#92400E]"
+                    : "border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="text-base font-bold">
+                  {scanMutation.data.scan_status === "ALREADY_SCANNED"
+                    ? "ALREADY SCANNED"
+                    : scanMutation.data.scan_status}
+                </strong>
+                <span className="font-mono text-xs font-medium">
+                  {scanMutation.data.event_name}
+                </span>
+              </div>
+              <p className="mt-1 text-xs">
+                Attendee: <strong>{scanMutation.data.attendee_name}</strong> ·
+                Tickets: {scanMutation.data.tickets}
+                {scanMutation.data.seat_codes.length > 0 &&
+                  ` · Seats: ${scanMutation.data.seat_codes.join(", ")}`}
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
 
       {editor && (
         <Modal
@@ -350,9 +554,10 @@ export default function AdminPage() {
                 });
               }}
             >
-              <p className="text-sm text-slate-600">
-                Add seats to <strong>{editor.event.name}</strong> (currently{" "}
-                {editor.event.seats_available} available).
+              <p className="text-sm text-[#475569]">
+                Add seats to{" "}
+                <strong className="text-[#0F172A]">{editor.event.name}</strong>{" "}
+                (currently {editor.event.seats_available} available).
               </p>
               <Field
                 label="Seats to add"
@@ -375,9 +580,10 @@ export default function AdminPage() {
           )}
           {editor.kind === "delete" && (
             <>
-              <p className="text-sm text-slate-600">
-                Permanently delete <strong>{editor.event.name}</strong>? Events
-                with booking history cannot be deleted.
+              <p className="text-sm leading-relaxed text-[#475569]">
+                Permanently delete{" "}
+                <strong className="text-[#0F172A]">{editor.event.name}</strong>?
+                Events with booking history cannot be deleted.
               </p>
               <FormError error={mutation.error} />
               <div className="flex justify-end gap-3">

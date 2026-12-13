@@ -1,42 +1,82 @@
 @import "tailwindcss";
 
+:root {
+  --md-primary: #2563eb;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #dbeafe;
+  --md-on-primary-container: #1e3a8a;
+  --md-secondary-container: #ccfbf1;
+  --md-on-secondary-container: #115e59;
+  --md-tertiary-container: #ffedd5;
+  --md-on-tertiary-container: #9a3412;
+  --md-surface: #f8fafc;
+  --md-surface-low: #ffffff;
+  --md-surface-container: #f1f5f9;
+  --md-surface-high: #e2e8f0;
+  --md-surface-highest: #cbd5e1;
+  --md-on-surface: #0f172a;
+  --md-on-surface-variant: #475569;
+  --md-outline: #94a3b8;
+  --md-outline-variant: #e2e8f0;
+}
+
 @layer base {
   input,
   select {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-xs transition outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20;
+    @apply w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] transition outline-none placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20;
+  }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #0f172a;
+    -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+    transition: background-color 5000s ease-in-out 0s;
   }
 
   label {
-    @apply text-xs font-semibold tracking-wide text-slate-700;
+    @apply text-[11px] font-semibold tracking-wider text-[#475569] uppercase;
   }
 }
 
 @layer components {
+  /* Material 3 Expressive Filled Button */
   .btn-primary {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600;
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#2563EB] px-6 py-2.5 text-sm font-semibold tracking-wide text-white shadow-sm shadow-blue-600/20 transition hover:bg-[#1D4ED8] hover:shadow-md active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none;
   }
 
+  /* Material 3 Outlined Secondary Button */
   .btn-secondary {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full border border-[#CBD5E1] bg-white px-5 py-2 text-sm font-semibold text-[#1D4ED8] transition hover:border-[#93C5FD] hover:bg-[#EFF6FF] disabled:cursor-not-allowed disabled:opacity-40;
   }
 
+  /* Material 3 Tonal Button */
+  .btn-tonal {
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#DBEAFE] px-5 py-2 text-sm font-semibold text-[#1E3A8A] transition hover:bg-[#BFDBFE] disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  /* Material 3 Error Filled Button */
   .btn-danger {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#DC2626] px-5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-[#B91C1C] disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   .badge-concert {
-    @apply bg-amber-100 text-amber-900;
+    @apply border border-[#FECDD3] bg-[#FFE4E6] text-[#9F1239];
   }
 
   .badge-conference {
-    @apply bg-sky-100 text-sky-900;
+    @apply border border-[#BFDBFE] bg-[#DBEAFE] text-[#1E40AF];
   }
 
   .badge-sports {
-    @apply bg-emerald-100 text-emerald-900;
+    @apply border border-[#A7F3D0] bg-[#D1FAE5] text-[#065F46];
   }
 
   .badge-theatre {
-    @apply bg-violet-100 text-violet-900;
+    @apply border border-[#FDE68A] bg-[#FEF3C7] text-[#92400E];
+  }
+
+  .tabular-price {
+    font-variant-numeric: tabular-nums;
   }
 }
