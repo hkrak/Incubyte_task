@@ -12,7 +12,11 @@ from app.models import User
 def test_register_hashes_password_and_normalizes_email(client, db):
     res = client.post(
         "/api/auth/register",
-        json={"name": "  Asha Rao  ", "email": "  ASHA@Example.COM ", "password": "strong-password-123"},
+        json={
+            "name": "  Asha Rao  ",
+            "email": "  ASHA@Example.COM ",
+            "password": "strong-password-123",
+        },
     )
     assert res.status_code == 201
     body = res.json()
@@ -75,7 +79,9 @@ def test_login_issues_bearer_jwt_and_me_returns_profile(client):
     token_data = login.json()
     assert token_data["token_type"] == "bearer"
 
-    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token_data['access_token']}"})
+    me = client.get(
+        "/api/auth/me", headers={"Authorization": f"Bearer {token_data['access_token']}"}
+    )
     assert me.status_code == 200
     assert me.json()["email"] == "me@example.com"
 
@@ -99,7 +105,9 @@ def test_login_rejects_wrong_password_or_unknown_email(client):
 
 def test_protected_endpoint_rejects_missing_malformed_and_expired_tokens(client):
     assert client.get("/api/auth/me").status_code == 401
-    assert client.get("/api/auth/me", headers={"Authorization": "Bearer bad.token"}).status_code == 401
+    assert (
+        client.get("/api/auth/me", headers={"Authorization": "Bearer bad.token"}).status_code == 401
+    )
 
     expired = jwt.encode(
         {
@@ -111,4 +119,7 @@ def test_protected_endpoint_rejects_missing_malformed_and_expired_tokens(client)
         get_settings().jwt_secret,
         algorithm="HS256",
     )
-    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {expired}"}).status_code == 401
+    assert (
+        client.get("/api/auth/me", headers={"Authorization": f"Bearer {expired}"}).status_code
+        == 401
+    )
