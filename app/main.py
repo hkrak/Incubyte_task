@@ -4,13 +4,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
-from app.routers import auth
+from app.routers import auth, events
 
 
 def create_app() -> FastAPI:
     """Instantiate and configure the FastAPI application."""
     application = FastAPI(title="Event Ticket Booking", version="0.1.0")
     application.include_router(auth.router)
+    application.include_router(events.router)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=get_settings().cors_origins,
