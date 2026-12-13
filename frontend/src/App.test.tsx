@@ -229,4 +229,56 @@ describe("Event Ticket Booking SPA", () => {
     );
     expect(await screen.findByRole("status")).toHaveTextContent(/cancelled/i);
   });
+
+  it("shows admin navigation and allows creating an event", async () => {
+    const created = {
+      id: "e2",
+      event_code: "CONF-2027",
+      name: "Systems Summit",
+      venue: "Main Auditorium",
+      category: "conference",
+      starts_at: futureIso,
+      ticket_price: "1500.00",
+      seats_available: 40,
+    };
+
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        jsonResponse({ access_token: "admin-tok", token_type: "bearer" }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          id: "a1",
+          name: "Admin",
+          email: "admin@example.com",
+          is_admin: true,
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse([]))
+      .mockResolvedValueOnce(jsonResponse([]))
+      .mockResolvedValueOnce(jsonResponse(created, 201))
+      .mockResolvedValueOnce(jsonResponse([created]))
+      .mockResolvedValueOnce(jsonResponse([]));
+
+    renderAt("/login");
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Email"), "admin@example.com");
+    await user.type(screen.getByLabelText("Password"), "admin-password");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+
+    await user.click(
+      await screen.findByRole("link", { name: "Manage events" }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Add event" }));
+    await user.type(screen.getByLabelText("Event name"), "Systems Summit");
+    await user.type(screen.getByLabelText("Event code"), "CONF-2027");
+    await user.type(screen.getByLabelText("Venue"), "Main Auditorium");
+    await user.type(screen.getByLabelText("Date and time"), "2027-06-15T18:00");
+    await user.type(screen.getByLabelText("Ticket price (INR)"), "1500.00");
+    await user.type(screen.getByLabelText("Seats available"), "40");
+    await user.click(screen.getByRole("button", { name: "Create event" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Event saved.");
+    expect(await screen.findByText("Systems Summit")).toBeInTheDocument();
+  });
 });
