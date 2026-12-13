@@ -4,8 +4,8 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, Numeric, String, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Numeric, String, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
@@ -40,3 +40,23 @@ class Event(Base):
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     ticket_price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     seats_available: Mapped[int]
+
+
+class Booking(Base):
+    """Ticket reservation; cancelled rows are preserved for audit history."""
+
+    __tablename__ = "bookings"
+    __table_args__ = (
+        CheckConstraint("tickets >= 1", name="booking_tickets_positive"),
+        CheckConstraint("total_price >= 0", name="booking_total_nonnegative"),
+        CheckConstraint("status IN ('confirmed', 'cancelled')", name="booking_status_valid"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
+    event_id: Mapped[UUID] = mapped_column(ForeignKey("events.id", ondelete="RESTRICT"), index=True)
+    tickets: Mapped[int]
+    total_price: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    booked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    status: Mapped[str] = mapped_column(String(20), default="confirmed", server_default="confirmed")
+    event: Mapped[Event] = relationship()

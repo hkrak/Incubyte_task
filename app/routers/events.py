@@ -1,12 +1,14 @@
 """Event discovery and admin management endpoints."""
 
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Response
+from sqlalchemy import select
 
 from app.dependencies import AdminUser, CurrentUser, Database
-from app.models import Event
+from app.models import Booking, Event
 from app.schemas import AddSeatsInput, EventFilters, EventInput, EventOutput
 from app.services.events import (
     MAX_PG_INT32,
@@ -48,6 +50,15 @@ def get_event(event_id: UUID, db: Database, _user: CurrentUser) -> Event:
 def update_event(event_id: UUID, data: EventInput, db: Database, _admin: AdminUser) -> Event:
     """Update an existing event's attributes (admin only)."""
     event = get_locked_event(db, event_id)
+    if data.starts_at <= datetime.now(UTC) and db.scalar(
+        select(Booking.id)
+        .where(Booking.event_id == event_id, Booking.status == "confirmed")
+        .limit(1)
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="An event with confirmed bookings cannot move into the past",
+        )
     for field, value in data.model_dump().items():
         setattr(event, field, value)
     return commit_event(db, event)
@@ -55,8 +66,10 @@ def update_event(event_id: UUID, data: EventInput, db: Database, _admin: AdminUs
 
 @router.delete("/{event_id}", status_code=204)
 def delete_event(event_id: UUID, db: Database, _admin: AdminUser) -> Response:
-    """Delete an event (admin only)."""
+    """Delete an unbooked event (admin only)."""
     event = get_locked_event(db, event_id)
+    if db.scalar(select(Booking.id).where(Booking.event_id == event_id).limit(1)):
+        raise HTTPException(status_code=409, detail="Events with booking history cannot be deleted")
     db.delete(event)
     db.commit()
     return Response(status_code=204)
